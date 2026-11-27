@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Medicine Tracker & AI Analyzer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #0f766e; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #115e59; }
+    .loader {
+      border: 4px solid #e2e8f0;
+      border-top: 4px solid #0f766e;
+      border-radius: 50%;
+      width: 44px;
+      height: 44px;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .ai-markdown h1, .ai-markdown h2, .ai-markdown h3 {
+      color: #0f766e;
+      font-weight: 800;
+      margin-top: 1.25rem;
+      margin-bottom: 0.5rem;
+    }
+    .ai-markdown h3 { font-size: 1.1rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.25rem; }
+    .ai-markdown ul { list-style-type: disc; padding-left: 1.25rem; margin-bottom: 0.75rem; }
+    .ai-markdown ol { list-style-type: decimal; padding-left: 1.25rem; margin-bottom: 0.75rem; }
+    .ai-markdown li { margin-bottom: 0.35rem; }
+    .ai-markdown p { margin-bottom: 0.75rem; }
+    .ai-markdown strong { color: #1e293b; }
+    input, select, textarea { font-size: 16px; }
+    @media (min-width: 640px) {
+      input, select, textarea { font-size: 0.95rem; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col antialiased selection:bg-teal-100 selection:text-teal-900">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 left-5 sm:left-auto sm:max-w-sm z-[60] hidden transform transition-all duration-300">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm font-medium border border-slate-700">
+      <span id="toastIcon">✅</span>
+      <span id="toastMsg" class="flex-1"></span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-teal-900 via-teal-800 to-teal-700 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap justify-between items-center gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center text-xl shadow-inner">💊</div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-tight">
+            Medicine Tracker <span class="text-teal-200 font-medium text-xs sm:text-sm block sm:inline">&amp; AI Analyzer</span>
+          </h1>
+          <p class="text-[11px] text-teal-200/90 mt-0.5">
+  <a href="https://www.taaresocial.com" target="_blank" rel="noopener noreferrer" class="hover:text-white underline decoration-teal-300/60 underline-offset-2 transition">
+    By Taare Social
+  </a>
+</p>
+        </div>
+      </div>
+
+      <div id="headerActions" class="hidden flex items-center gap-2 sm:gap-3 text-xs sm:text-sm">
+        <span id="userGreeting" class="text-teal-100 hidden lg:inline-block bg-teal-950/30 px-3 py-1 rounded-full border border-teal-600/40 font-medium"></span>
+        <button onclick="openModal('quickGuideModal')" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition font-semibold flex items-center gap-1.5">
+          <span>📖</span><span>Guide</span>
+        </button>
+        <button onclick="shareFamilyLink()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition font-semibold flex items-center gap-1.5">
+          <span>🔗</span><span class="hidden sm:inline">Family Code</span><span class="sm:hidden">Share</span>
+        </button>
+        <button onclick="logout()" class="px-3.5 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white transition font-semibold shadow-sm">
+          Logout
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-grow flex flex-col max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-8 w-full">
+
+    <!-- Login Container -->
+    <div id="loginContainer" class="hidden flex-grow flex items-center justify-center py-6">
+      <div class="bg-white p-6 sm:p-9 rounded-2xl shadow-xl max-w-md w-full border border-slate-200">
+        <div class="text-center mb-7">
+          <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center text-3xl border border-teal-100">💊</div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-teal-900">Welcome</h2>
+          <p class="text-slate-500 text-sm mt-1.5 leading-relaxed">Sign in to manage family prescriptions. Enter a Family Code to join an existing shared board.</p>
+        </div>
+        <form onsubmit="handleLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1.5">Email Address *</label>
+            <input type="email" id="loginEmail" required placeholder="you@example.com" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-slate-50 outline-none transition">
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1.5">Family Code <span class="text-slate-400 font-normal">(Optional)</span></label>
+            <input type="text" id="loginToken" placeholder="e.g. FAM-A1B2C3D4" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-slate-50 uppercase outline-none transition">
+            <p class="text-xs text-slate-400 mt-1.5">Leave blank to create your own family dashboard.</p>
+          </div>
+          <button type="submit" id="btnLogin" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-bold py-3 px-4 rounded-xl shadow-md transition mt-2">
+            Login / Join Family
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Global Loader -->
+    <div id="globalLoader" class="hidden flex-grow flex flex-col items-center justify-center py-20 text-center px-4">
+      <div class="loader mb-5"></div>
+      <p class="text-teal-800 font-bold text-lg" id="loaderText">Loading Secure Data...</p>
+    </div>
+
+    <!-- Main App Container -->
+    <div id="appContainer" class="hidden space-y-6">
+
+      <!-- Top Control Bar -->
+      <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
+        <!-- Patient Selector & Summary -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3 w-full lg:w-auto">
+          <div class="flex items-center gap-2.5 flex-1 sm:flex-initial">
+            <label for="patientFilter" class="font-bold text-slate-500 text-xs uppercase tracking-wider whitespace-nowrap">Patient:</label>
+            <select id="patientFilter" onchange="renderMedicines()" class="flex-1 sm:w-48 border border-slate-300 rounded-xl px-3.5 py-2.5 bg-slate-50 focus:ring-2 focus:ring-teal-500 font-semibold text-slate-800 outline-none">
+              <option value="All Patients">All Patients</option>
+            </select>
+          </div>
+          <span id="medCountBadge" class="text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-full self-start sm:self-center">
+            0 Medicines
+          </span>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 w-full lg:w-auto lg:justify-end">
+          <button onclick="openAddMedModal()" class="bg-teal-700 hover:bg-teal-800 text-white px-4 py-2.5 rounded-xl shadow-sm font-semibold text-sm transition text-center">
+            + Add Medicine
+          </button>
+
+          <button onclick="checkAndOpenProfile()" class="bg-white border-2 border-teal-700 text-teal-800 hover:bg-teal-50 px-4 py-2.5 rounded-xl font-semibold text-sm transition text-center">
+            👤 Profile
+          </button>
+
+          <!-- Full Audit History Button -->
+          <button onclick="openGlobalHistory()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-4 py-2.5 rounded-xl font-semibold text-sm transition flex items-center justify-center gap-1.5">
+            <span>🕒</span><span>History</span>
+          </button>
+
+          <!-- AI Features Dropdown -->
+          <div class="relative" id="aiDropdownWrapper">
+            <button type="button" onclick="toggleAIDropdown()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl shadow-sm font-semibold text-sm transition flex items-center justify-center gap-2">
+              <span>✨ AI Features</span>
+              <span class="text-xs">▼</span>
+            </button>
+            <div id="aiDropdownMenu" class="hidden absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl z-30 overflow-hidden divide-y divide-slate-100">
+              <button onclick="triggerPolypharmacy()" class="w-full text-left px-4 py-3.5 hover:bg-indigo-50 transition flex items-start gap-3">
+                <span class="text-lg leading-none mt-0.5">🧬</span>
+                <div>
+                  <div class="text-sm font-bold text-slate-800">AI Polypharmacy Analysis</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Check drug interactions &amp; risks for selected patient</div>
+                </div>
+              </button>
+              <button onclick="triggerMedBreakdown()" class="w-full text-left px-4 py-3.5 hover:bg-indigo-50 transition flex items-start gap-3">
+                <span class="text-lg leading-none mt-0.5">💡</span>
+                <div>
+                  <div class="text-sm font-bold text-slate-800">Analyze All Medicines</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Explain what each medicine does &amp; save permanently</div>
+                </div>
+              </button>
+              <button onclick="openExtractModal()" class="w-full text-left px-4 py-3.5 hover:bg-indigo-50 transition flex items-start gap-3">
+                <span class="text-lg leading-none mt-0.5">📸</span>
+                <div>
+                  <div class="text-sm font-bold text-slate-800">Read Handwritten / Printed List</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Upload prescription photo to auto-extract medicines</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <button onclick="copyToWhatsApp()" class="col-span-2 sm:col-span-1 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl shadow-sm font-semibold text-sm transition flex items-center justify-center gap-1.5">
+            <span>💬</span><span>WhatsApp</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Medicine Cards Grid -->
+      <div id="medicineGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-slate-900 text-slate-400 py-5 text-center text-xs sm:text-sm mt-auto">
+    <p class="font-semibold text-slate-200">Medicine Tracker &amp; AI Analyzer</p>
+    <p class="mt-0.5 text-slate-400">
+  <a href="mailto:taareventures@gmail.com?subject=Regarding%20Your%20Medicine%20Tracking%20App%20powered%20by%20AI" target="_top" class="hover:text-teal-300 underline decoration-slate-600 underline-offset-2 transition">
+    Powered by Taare Ventures
+  </a>
+</p>
+  </footer>
+
+  <!-- ========================================== -->
+  <!-- MODAL OVERLAY SYSTEM                       -->
+  <!-- ========================================== -->
+  <div id="modalOverlay" class="fixed inset-0 bg-slate-900/75 hidden z-50 flex items-center justify-center p-2 sm:p-4 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col relative overflow-hidden">
+
+      <button onclick="closeAllModals()" aria-label="Close modal" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-2xl leading-none z-10 transition">&times;</button>
+
+      <div class="p-5 sm:p-7 overflow-y-auto flex-1">
+
+        <!-- 1. Add / Edit Medicine Modal -->
+        <div id="addMedModal" class="hidden">
+          <h2 class="text-xl sm:text-2xl font-extrabold text-teal-900 mb-5 pr-8" id="medModalTitle">Add New Medicine</h2>
+          <form id="medForm" onsubmit="saveMedicine(event)" class="space-y-4">
+            <input type="hidden" id="f_medId" value="">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Patient Name *</label>
+                <input type="text" id="f_patient" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none bg-slate-50">
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Medicine Name *</label>
+                <input type="text" id="f_medName" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none bg-slate-50">
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Dosage * (e.g. 50mg)</label>
+                <input type="text" id="f_dosage" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none bg-slate-50">
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Timing * (e.g. 1-0-1 After Food)</label>
+                <input type="text" id="f_timing" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none bg-slate-50">
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Purpose</label>
+                <input type="text" id="f_purpose" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none bg-slate-50">
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Prescribing Doctor</label>
+                <input type="text" id="f_doctor" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none bg-slate-50">
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Start Date</label>
+                <input type="date" id="f_start" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none bg-slate-50">
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">End Date (Until When)</label>
+                <input type="date" id="f_end" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none bg-slate-50">
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Strip Size</label>
+                <input type="number" id="f_strip" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-teal-500 outline-none bg-slate-50">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Remarks</label>
+                <textarea id="f_remarks" rows="2" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-teal-500 outline-none bg-slate-50"></textarea>
+              </div>
+
+              <div class="sm:col-span-2 pt-2">
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-xs font-bold uppercase tracking-wide text-indigo-700 flex items-center gap-1">
+                    ✨ AI Breakdown &amp; Side Effects <span class="font-normal normal-case text-slate-500">(Saved permanently)</span>
+                  </label>
+                  <button type="button" onclick="document.getElementById('f_aiBreakdown').value=''" class="text-xs text-rose-600 hover:text-rose-800 font-semibold">Clear Text</button>
+                </div>
+                <textarea id="f_aiBreakdown" rows="4" placeholder="AI explanation and side effects appear here once generated. You can edit or clear this anytime." class="w-full border border-indigo-200 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-indigo-500 outline-none bg-indigo-50/60 text-indigo-950 text-sm leading-relaxed"></textarea>
+              </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3 pt-4 border-t border-slate-100">
+              <button type="button" onclick="closeAllModals()" class="px-5 py-2.5 text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl font-semibold text-sm transition">Cancel</button>
+              <button type="submit" id="btnSaveMed" class="px-6 py-2.5 bg-teal-700 text-white rounded-xl hover:bg-teal-800 font-bold text-sm shadow-md transition">Save Medicine</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 2. Quick Edit AI Breakdown Modal -->
+        <div id="editAIModal" class="hidden">
+          <h2 class="text-xl font-extrabold text-indigo-900 mb-1 pr-8">✨ Edit Saved AI Breakdown</h2>
+          <p class="text-sm text-slate-500 mb-4" id="editAIMedTitle"></p>
+          <input type="hidden" id="editAI_medId">
+          <textarea id="editAI_text" rows="6" class="w-full border border-indigo-200 rounded-xl p-3.5 bg-indigo-50/40 text-slate-800 text-sm leading-relaxed focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+          <p class="text-xs text-slate-400 mt-2">Leave the box completely empty and click Save if you want to remove the AI breakdown from this medicine.</p>
+          <div class="mt-6 flex flex-wrap justify-between gap-3 pt-4 border-t border-slate-100">
+            <button type="button" onclick="clearAIBreakdownFromModal()" class="px-4 py-2.5 text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl font-semibold text-sm transition">🗑️ Delete Breakdown</button>
+            <div class="flex gap-2.5 ml-auto">
+              <button type="button" onclick="closeAllModals()" class="px-4 py-2.5 text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl font-semibold text-sm transition">Cancel</button>
+              <button type="button" onclick="saveAIBreakdownFromModal()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm shadow-md transition">Save Permanently</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. AI Prescription Reader Modal -->
+        <div id="aiPrescriptionModal" class="hidden">
+          <h2 class="text-xl sm:text-2xl font-extrabold text-indigo-900 mb-2 pr-8">📸 Read Handwritten / Printed Prescription</h2>
+          <p class="text-slate-600 mb-5 text-sm leading-relaxed">Upload a clear photo of a prescription or medicine list. The AI will read it and let you review and save all extracted medicines at once.</p>
+
+          <div id="prescriptionUploadStep">
+            <div class="mb-4">
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Assign to Patient *</label>
+              <input type="text" id="rxPatientName" placeholder="Enter patient name" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-slate-50 focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div class="border-2 border-dashed border-indigo-200 rounded-2xl p-6 bg-indigo-50/50 text-center mb-5">
+              <input type="file" id="prescriptionImage" accept="image/*" class="w-full text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-5 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 transition cursor-pointer"/>
+              <p class="text-xs text-slate-500 mt-3">Tip: Good lighting and a flat, steady photo give the most accurate reading.</p>
+            </div>
+            <div class="flex justify-end gap-3">
+              <button type="button" onclick="closeAllModals()" class="px-5 py-2.5 font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl text-sm transition">Cancel</button>
+              <button onclick="extractPrescription()" class="px-6 py-2.5 bg-indigo-600 font-bold text-white rounded-xl hover:bg-indigo-700 text-sm shadow-md transition">Scan Prescription</button>
+            </div>
+          </div>
+
+          <div id="prescriptionReviewStep" class="hidden space-y-4">
+            <div class="bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm p-3 rounded-xl">
+              Review the extracted medicines below. You can edit any field or remove rows before saving.
+            </div>
+            <div id="extractedListContainer" class="space-y-3 max-h-80 overflow-y-auto pr-1"></div>
+            <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
+              <button type="button" onclick="resetPrescriptionModal()" class="px-4 py-2.5 font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl text-sm transition">Scan Another</button>
+              <button type="button" onclick="saveExtractedMedicines()" class="px-6 py-2.5 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-xl text-sm shadow-md transition">Save All Medicines</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Patient Profile Modal -->
+        <div id="profileModal" class="hidden">
+          <h2 class="text-xl sm:text-2xl font-extrabold text-teal-900 mb-1 pr-8">Patient Medical Profile</h2>
+          <p class="text-slate-500 mb-5 text-sm pb-3 border-b border-slate-100">Updating profile for: <span id="p_targetName" class="font-bold text-teal-800"></span></p>
+          <form id="profileForm" onsubmit="saveProfile(event)">
+            <input type="hidden" id="p_name">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div><label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Age *</label><input type="number" id="p_age" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-slate-50"></div>
+              <div><label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Sex *</label>
+                <select id="p_sex" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-slate-50">
+                  <option value="">Select...</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option>
+                </select>
+              </div>
+              <div><label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Weight (kg) *</label><input type="number" id="p_weight" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-slate-50"></div>
+              <div><label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Pregnancy / Nursing</label>
+                <select id="p_preg" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-slate-50">
+                  <option value="N/A">N/A</option><option value="Pregnant">Pregnant</option><option value="Nursing">Nursing</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2"><label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Known Conditions * (e.g. Hypertension, Diabetes, Kidney)</label><textarea id="p_cond" rows="2" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2 bg-slate-50"></textarea></div>
+              <div class="sm:col-span-2"><label class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1">Lifestyle / Substance Use (Smoking, Alcohol, etc.)</label><textarea id="p_subs" rows="2" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 bg-slate-50"></textarea></div>
+            </div>
+            <div class="mt-6 flex justify-end gap-3 pt-4 border-t border-slate-100">
+              <button type="button" onclick="closeAllModals()" class="px-5 py-2.5 font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl text-sm transition">Cancel</button>
+              <button type="submit" id="btnSaveProfile" class="px-6 py-2.5 font-bold bg-teal-700 text-white rounded-xl hover:bg-teal-800 text-sm shadow-md transition">Save Profile</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 5. AI Polypharmacy Report Modal -->
+        <div id="aiReportModal" class="hidden">
+          <h2 class="text-xl sm:text-2xl font-extrabold text-indigo-900 border-b border-indigo-100 pb-3 mb-4 pr-8" id="aiReportTitle">✨ AI Analysis Report</h2>
+          <div id="aiReportContent" class="ai-markdown text-slate-700 text-sm sm:text-base leading-relaxed"></div>
+          <div class="mt-6 bg-amber-50 p-4 rounded-xl text-xs sm:text-sm text-amber-900 border border-amber-200 flex items-start gap-3">
+            <span class="text-lg leading-none">⚠️</span>
+            <p><strong>Medical Disclaimer:</strong> This AI analysis is for informational and educational purposes only. Always consult a qualified physician or pharmacist before starting, stopping, or changing any medication.</p>
+          </div>
+        </div>
+
+        <!-- 6. Detailed User Guide Modal -->
+        <div id="quickGuideModal" class="hidden">
+          <h2 class="text-xl sm:text-2xl font-extrabold text-teal-900 mb-1 pr-8">📖 Complete User Guide</h2>
+          <p class="text-slate-500 mb-5 text-sm border-b border-slate-100 pb-3">Everything you need to manage medicines and use the AI tools effectively.</p>
+
+          <div class="space-y-5 text-slate-700 text-sm leading-relaxed">
+            <section class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <h3 class="font-extrabold text-teal-800 mb-1.5">1. Managing Family &amp; Patients</h3>
+              <ul class="list-disc pl-5 space-y-1">
+                <li><strong>Add a Medicine:</strong> Tap <em>+ Add Medicine</em> and type the Patient Name. New patients automatically appear in the <strong>Patient</strong> dropdown at the top.</li>
+                <li><strong>Filter by Patient:</strong> Select a specific person from the top dropdown to focus only on their medicines, update their Medical Profile, view their History, or run AI checks.</li>
+                <li><strong>Expired Medicines:</strong> If you add an End Date that has passed, the card is automatically marked <em>EXPIRED</em> and faded so active medicines stand out.</li>
+              </ul>
+            </section>
+
+            <section class="bg-indigo-50/70 p-4 rounded-xl border border-indigo-200">
+              <h3 class="font-extrabold text-indigo-900 mb-1.5">2. Using the ✨ AI Features Dropdown</h3>
+              <p class="text-xs text-indigo-700 mb-2">Note: AI features carefully analyze medical data and may take up to a minute. Please keep the window open while the spinner is running.</p>
+              <ul class="list-disc pl-5 space-y-2">
+                <li><strong>🧬 AI Polypharmacy Analysis:</strong> Select a specific patient first and ensure their <em>Medical Profile</em> (age, weight, conditions) is saved. The AI reviews all their medicines together to flag potential drug interactions, duplications, and questions to ask their doctor.</li>
+                <li><strong>💡 Analyze All Medicines (Permanent Save):</strong> Explains what every medicine in your current view does and its common side effects, then <strong>permanently saves</strong> that text into your Google Sheet and displays it on each card every time you log in.</li>
+                <li><strong>Editing or Deleting AI Breakdowns:</strong> On any medicine card, tap <em>✏️ Edit</em> inside the AI box to customize the explanation, <em>🗑️</em> to remove it, or <em>✨ Explain Medicine</em> on a single card to analyze just that one medicine.</li>
+                <li><strong>📸 Read Handwritten / Printed List:</strong> Upload a photo of a prescription. The AI extracts every medicine it sees into a review screen where you can tweak details and save them all in one click.</li>
+              </ul>
+            </section>
+
+            <section class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <h3 class="font-extrabold text-teal-800 mb-1.5">3. Full Change History, Family Sharing &amp; WhatsApp</h3>
+              <ul class="list-disc pl-5 space-y-1">
+                <li><strong>🕒 History Button:</strong> Tap <em>History</em> in the top bar to view a complete audit log of every medicine added, modified (including exact dosage/timing changes), or deleted—along with who made the change and when.</li>
+                <li><strong>Share with Family:</strong> Tap <em>Family Code</em> in the top bar. Share that code with family members—when they sign in with their email and enter your code, you all see and update the same live board.</li>
+                <li><strong>WhatsApp Summary:</strong> Tap <em>WhatsApp</em> to copy a clean list of medicine names, timings (before/after food), and end dates (when specified), ready to paste into WhatsApp.</li>
+              </ul>
+            </section>
+          </div>
+        </div>
+
+        <!-- 7. Audit History Modal -->
+        <div id="historyModal" class="hidden">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4 pr-8 border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-xl font-extrabold text-teal-900" id="historyModalTitle">🕒 Change History</h2>
+              <p class="text-xs text-slate-500 mt-0.5" id="historyModalSub">Tracks all additions, edits, dosage changes, and deletions.</p>
+            </div>
+          </div>
+          <div id="historyContent" class="space-y-3 max-h-[60vh] overflow-y-auto pr-1"></div>
+        </div>
+
+      </div>
+
+      <!-- Modal Action Loader Overlay -->
+      <div id="modalActionLoader" class="absolute inset-0 bg-white/95 flex flex-col items-center justify-center hidden z-20 p-6 text-center backdrop-blur-sm">
+        <div class="loader mb-5"></div>
+        <p class="text-teal-900 font-extrabold text-base sm:text-lg max-w-md leading-relaxed" id="modalLoaderText">Processing...</p>
+        <p class="text-slate-500 text-xs sm:text-sm mt-2" id="modalLoaderSubtext"></p>
+        <p class="text-xs font-mono text-indigo-600 mt-3 bg-indigo-50 px-3 py-1 rounded-full" id="loaderTimer"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- FRONTEND LOGIC                             -->
+  <!-- ========================================== -->
+  <script>
+    let appData = { email: '', familyToken: '', medicines: [], patients: [], profiles: {}, history: [] };
+    let extractedMedsBuffer = [];
+    let loaderTimerInterval = null;
+
+    let toastTimeout = null;
+    function showToast(msg, type = 'success') {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toastIcon');
+      const text = document.getElementById('toastMsg');
+      icon.innerText = type === 'error' ? '❌' : (type === 'info' ? 'ℹ️' : '✅');
+      text.innerText = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => toast.classList.add('hidden'), 4000);
+    }
+
+    function toggleAIDropdown() {
+      document.getElementById('aiDropdownMenu').classList.toggle('hidden');
+    }
+    function closeAIDropdown() {
+      document.getElementById('aiDropdownMenu').classList.add('hidden');
+    }
+    document.addEventListener('click', function (event) {
+      const wrapper = document.getElementById('aiDropdownWrapper');
+      if (wrapper && !wrapper.contains(event.target)) {
+        closeAIDropdown();
+      }
+    });
+
+    window.onload = function () {
+      const savedAuth = localStorage.getItem('medTrackerAuth');
+      if (savedAuth) {
+        try {
+          const auth = JSON.parse(savedAuth);
+          document.getElementById('globalLoader').classList.remove('hidden');
+          google.script.run
+            .withSuccessHandler(function (data) {
+              appData = data;
+              initDashboard();
+            })
+            .withFailureHandler(function () {
+              localStorage.removeItem('medTrackerAuth');
+              document.getElementById('globalLoader').classList.add('hidden');
+              document.getElementById('loginContainer').classList.remove('hidden');
+            })
+            .authenticateAndLoad(auth.email, auth.token);
+        } catch (e) {
+          document.getElementById('loginContainer').classList.remove('hidden');
+        }
+      } else {
+        document.getElementById('loginContainer').classList.remove('hidden');
+      }
+    };
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnLogin');
+      const email = document.getElementById('loginEmail').value.trim();
+      const token = document.getElementById('loginToken').value.trim();
+
+      btn.disabled = true;
+      btn.innerText = 'Signing in...';
+      document.getElementById('loginContainer').classList.add('hidden');
+      document.getElementById('globalLoader').classList.remove('hidden');
+      document.getElementById('loaderText').innerText = 'Loading Secure Data...';
+
+      google.script.run
+        .withSuccessHandler(function (data) {
+          localStorage.setItem('medTrackerAuth', JSON.stringify({ email: data.email, token: data.familyToken }));
+          appData = data;
+          btn.disabled = false;
+          btn.innerText = 'Login / Join Family';
+          initDashboard();
+        })
+        .withFailureHandler(function (err) {
+          btn.disabled = false;
+          btn.innerText = 'Login / Join Family';
+          document.getElementById('loginContainer').classList.remove('hidden');
+          document.getElementById('globalLoader').classList.add('hidden');
+          alert('Login Failed: ' + (err.message || err));
+        })
+        .authenticateAndLoad(email, token);
+    }
+
+    function logout() {
+      localStorage.removeItem('medTrackerAuth');
+      appData = { email: '', familyToken: '', medicines: [], patients: [], profiles: {}, history: [] };
+      closeAllModals();
+      closeAIDropdown();
+      document.getElementById('appContainer').classList.add('hidden');
+      document.getElementById('headerActions').classList.add('hidden');
+      document.getElementById('globalLoader').classList.add('hidden');
+      document.getElementById('medicineGrid').innerHTML = '';
+      document.getElementById('loginEmail').value = '';
+      document.getElementById('loginToken').value = '';
+      document.getElementById('loginContainer').classList.remove('hidden');
+      showToast('Logged out successfully.', 'info');
+    }
+
+    function initDashboard() {
+      document.getElementById('globalLoader').classList.add('hidden');
+      document.getElementById('loginContainer').classList.add('hidden');
+      document.getElementById('appContainer').classList.remove('hidden');
+      document.getElementById('headerActions').classList.remove('hidden');
+      document.getElementById('userGreeting').innerText = '👤 ' + appData.email;
+
+      updatePatientDropdown();
+      renderMedicines();
+    }
+
+    function handleError(err) {
+      hideModalLoader();
+      let msg = 'An unknown server error occurred.';
+      if (typeof err === 'string') msg = err;
+      else if (err && err.message) msg = err.message;
+      alert('Action Failed: ' + msg);
+      document.getElementById('globalLoader').classList.add('hidden');
+      if (appData.email) document.getElementById('appContainer').classList.remove('hidden');
+    }
+
+    function updatePatientDropdown(preserveSelection) {
+      const select = document.getElementById('patientFilter');
+      const prev = preserveSelection || select.value;
+      select.innerHTML = '<option value="All Patients">All Patients</option>';
+      appData.patients.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p;
+        opt.text = p;
+        select.appendChild(opt);
+      });
+      if (prev && (prev === 'All Patients' || appData.patients.includes(prev))) {
+        select.value = prev;
+      }
+    }
+
+    function findMedById(medId) {
+      const found = appData.medicines.find(m => m.data.MedID === medId);
+      return found ? found.data : null;
+    }
+
+    function renderMedicines() {
+      const grid = document.getElementById('medicineGrid');
+      grid.innerHTML = '';
+      const filter = document.getElementById('patientFilter').value;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const visibleMeds = appData.medicines.filter(m => filter === 'All Patients' || m.data.PatientName === filter);
+      document.getElementById('medCountBadge').innerText = visibleMeds.length + (visibleMeds.length === 1 ? ' Medicine' : ' Medicines');
+
+      visibleMeds.forEach(m => {
+        const d = m.data;
+        let isExpired = false;
+        if (d.EndDate) {
+          const endDate = new Date(d.EndDate);
+          if (!isNaN(endDate) && endDate < today) isExpired = true;
+        }
+
+        const card = document.createElement('div');
+        card.className = `bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between transition hover:shadow-md ${isExpired ? 'opacity-70 bg-slate-50/80' : ''}`;
+
+        const statusBadge = isExpired
+          ? `<span class="bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wide">Expired</span>`
+          : `<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wide">Active</span>`;
+
+        const aiSection = d.AIBreakdown
+          ? `<div class="mt-4 p-3.5 bg-indigo-50/75 rounded-xl border border-indigo-100 text-xs sm:text-sm text-indigo-950 leading-relaxed">
+               <div class="flex items-center justify-between gap-2 mb-1.5">
+                 <span class="font-extrabold text-indigo-700 text-xs uppercase tracking-wide flex items-center gap-1">✨ AI Breakdown</span>
+                 <div class="flex items-center gap-1.5">
+                   <button onclick="openEditAIModal('${d.MedID}')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-900 bg-white px-2 py-0.5 rounded-md border border-indigo-200 transition" title="Edit AI breakdown">✏️ Edit</button>
+                   <button onclick="clearAIBreakdownById('${d.MedID}')" class="text-xs font-semibold text-rose-600 hover:text-rose-800 bg-white px-2 py-0.5 rounded-md border border-rose-200 transition" title="Delete AI breakdown">🗑️</button>
+                 </div>
+               </div>
+               <div class="whitespace-pre-line text-slate-700">${escapeHtml(d.AIBreakdown)}</div>
+             </div>`
+          : `<div class="mt-4 pt-3 border-t border-slate-100">
+               <button onclick="analyzeSingleMedById('${d.MedID}')" class="w-full py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs transition flex items-center justify-center gap-1.5 border border-indigo-100">
+                 <span>✨</span><span>Explain Medicine &amp; Save Permanently</span>
+               </button>
+             </div>`;
+
+        card.innerHTML = `
+          <div>
+            <div class="flex justify-between items-start gap-2 mb-3">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-100">${escapeHtml(d.PatientName)}</span>
+                  ${statusBadge}
+                </div>
+                <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug break-words">${escapeHtml(d.MedicineName)}</h3>
+              </div>
+              <div class="flex items-center gap-1 bg-slate-50 p-1 rounded-xl border border-slate-200 shrink-0">
+                <button onclick="editMedicineById('${d.MedID}')" class="p-1.5 rounded-lg hover:bg-teal-100 text-slate-500 hover:text-teal-800 transition" title="Edit Medicine">✏️</button>
+                <button onclick="viewHistoryById('${d.MedID}')" class="p-1.5 rounded-lg hover:bg-blue-100 text-slate-500 hover:text-blue-700 transition" title="Medicine History">🕒</button>
+                <button onclick="deleteMedicine('${d.MedID}')" class="p-1.5 rounded-lg hover:bg-rose-100 text-slate-500 hover:text-rose-700 transition" title="Delete Medicine">🗑️</button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm mb-3">
+              <span class="bg-slate-100 text-slate-800 px-2.5 py-1 rounded-lg font-mono font-bold border border-slate-200">${escapeHtml(d.Dosage)}</span>
+              <span class="bg-teal-50 text-teal-900 px-2.5 py-1 rounded-lg font-semibold border border-teal-100">⏰ ${escapeHtml(d.Timing)}</span>
+            </div>
+
+            <div class="text-xs sm:text-sm text-slate-600 space-y-1">
+              ${d.Purpose ? `<p><strong class="text-slate-700">Purpose:</strong> ${escapeHtml(d.Purpose)}</p>` : ''}
+              ${d.Doctor ? `<p><strong class="text-slate-700">Doctor:</strong> ${escapeHtml(d.Doctor)}</p>` : ''}
+              ${(d.StartDate || d.EndDate) ? `<p class="text-xs text-slate-500">📅 ${escapeHtml(d.StartDate || '—')} to ${escapeHtml(d.EndDate || 'Ongoing')}</p>` : ''}
+              ${d.Remarks ? `<p class="text-xs text-slate-500 italic">Note: ${escapeHtml(d.Remarks)}</p>` : ''}
+            </div>
+          </div>
+          ${aiSection}
+        `;
+        grid.appendChild(card);
+      });
+
+      if (visibleMeds.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-14 px-4 bg-white rounded-2xl border-2 border-dashed border-slate-200">
+            <div class="text-4xl mb-3">💊</div>
+            <p class="text-slate-700 font-bold text-base">No medicines found yet</p>
+            <p class="text-slate-500 text-sm mt-1">Click <strong>+ Add Medicine</strong> or use <strong>✨ AI Features &rarr; Read Handwritten / Printed List</strong> to get started.</p>
+          </div>`;
+      }
+    }
+
+    function openModal(id) {
+      document.getElementById('modalOverlay').classList.remove('hidden');
+      const modals = ['addMedModal', 'editAIModal', 'profileModal', 'aiReportModal', 'quickGuideModal', 'historyModal', 'aiPrescriptionModal'];
+      modals.forEach(m => document.getElementById(m).classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      hideModalLoader();
+    }
+
+    function closeAllModals() {
+      hideModalLoader();
+      document.getElementById('modalOverlay').classList.add('hidden');
+    }
+
+    function showModalLoader(mainText, subText) {
+      document.getElementById('modalLoaderText').innerText = mainText;
+      document.getElementById('modalLoaderSubtext').innerText = subText || 'This will take approximately a minute, so please hang in there.';
+      document.getElementById('modalActionLoader').classList.remove('hidden');
+
+      let seconds = 0;
+      const timerEl = document.getElementById('loaderTimer');
+      timerEl.innerText = 'Elapsed: 0s';
+      clearInterval(loaderTimerInterval);
+      loaderTimerInterval = setInterval(() => {
+        seconds++;
+        timerEl.innerText = 'Elapsed: ' + seconds + 's';
+      }, 1000);
+    }
+
+    function hideModalLoader() {
+      clearInterval(loaderTimerInterval);
+      document.getElementById('modalActionLoader').classList.add('hidden');
+    }
+
+    function openAddMedModal() {
+      document.getElementById('medForm').reset();
+      document.getElementById('f_medId').value = '';
+      document.getElementById('f_aiBreakdown').value = '';
+      document.getElementById('medModalTitle').innerText = 'Add New Medicine';
+      const currentPatient = document.getElementById('patientFilter').value;
+      if (currentPatient !== 'All Patients') document.getElementById('f_patient').value = currentPatient;
+      openModal('addMedModal');
+    }
+
+    function editMedicineById(medId) {
+      const med = findMedById(medId);
+      if (!med) return;
+      document.getElementById('f_medId').value = med.MedID;
+      document.getElementById('f_patient').value = med.PatientName || '';
+      document.getElementById('f_medName').value = med.MedicineName || '';
+      document.getElementById('f_dosage').value = med.Dosage || '';
+      document.getElementById('f_timing').value = med.Timing || '';
+      document.getElementById('f_purpose').value = med.Purpose || '';
+      document.getElementById('f_doctor').value = med.Doctor || '';
+      document.getElementById('f_start').value = med.StartDate ? med.StartDate.toString().substring(0, 10) : '';
+      document.getElementById('f_end').value = med.EndDate ? med.EndDate.toString().substring(0, 10) : '';
+      document.getElementById('f_strip').value = med.StripSize || '';
+      document.getElementById('f_remarks').value = med.Remarks || '';
+      document.getElementById('f_aiBreakdown').value = med.AIBreakdown || '';
+      document.getElementById('medModalTitle').innerText = 'Edit Medicine';
+      openModal('addMedModal');
+    }
+
+    function saveMedicine(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveMed');
+      btn.disabled = true;
+      btn.innerText = 'Saving...';
+
+      const medData = {
+        MedID: document.getElementById('f_medId').value,
+        PatientName: document.getElementById('f_patient').value.trim(),
+        MedicineName: document.getElementById('f_medName').value.trim(),
+        Dosage: document.getElementById('f_dosage').value.trim(),
+        Timing: document.getElementById('f_timing').value.trim(),
+        Purpose: document.getElementById('f_purpose').value.trim(),
+        Doctor: document.getElementById('f_doctor').value.trim(),
+        StartDate: document.getElementById('f_start').value,
+        EndDate: document.getElementById('f_end').value,
+        StripSize: document.getElementById('f_strip').value,
+        Remarks: document.getElementById('f_remarks').value.trim(),
+        AIBreakdown: document.getElementById('f_aiBreakdown').value.trim()
+      };
+
+      google.script.run
+        .withSuccessHandler(function () {
+          closeAllModals();
+          btn.disabled = false;
+          btn.innerText = 'Save Medicine';
+          showToast('Medicine saved successfully.');
+          reloadAppDataAndRender();
+        })
+        .withFailureHandler(function (err) {
+          btn.disabled = false;
+          btn.innerText = 'Save Medicine';
+          handleError(err);
+        })
+        .saveMedicine(medData, appData.familyToken, appData.email);
+    }
+
+    function deleteMedicine(id) {
+      if (!confirm('Delete this medicine permanently? (This action will be recorded in History.)')) return;
+      document.getElementById('globalLoader').classList.remove('hidden');
+      document.getElementById('appContainer').classList.add('hidden');
+      document.getElementById('loaderText').innerText = 'Deleting Medicine...';
+      google.script.run
+        .withSuccessHandler(function () {
+          showToast('Medicine deleted and logged in History.');
+          reloadAppDataAndRender();
+        })
+        .withFailureHandler(handleError)
+        .deleteMedicine(id, appData.familyToken, appData.email);
+    }
+
+    function reloadAppDataAndRender() {
+      const currentSelection = document.getElementById('patientFilter').value;
+      google.script.run
+        .withSuccessHandler(function (data) {
+          appData = data;
+          updatePatientDropdown(currentSelection);
+          renderMedicines();
+          document.getElementById('globalLoader').classList.add('hidden');
+          document.getElementById('appContainer').classList.remove('hidden');
+        })
+        .withFailureHandler(handleError)
+        .authenticateAndLoad(appData.email, appData.familyToken);
+    }
+
+    // --- Quick Edit / Clear Permanent AI Breakdown ---
+    function openEditAIModal(medId) {
+      const med = findMedById(medId);
+      if (!med) return;
+      document.getElementById('editAI_medId').value = medId;
+      document.getElementById('editAIMedTitle').innerText = med.MedicineName + ' (' + med.Dosage + ') — ' + med.PatientName;
+      document.getElementById('editAI_text').value = med.AIBreakdown || '';
+      openModal('editAIModal');
+    }
+
+    function saveAIBreakdownFromModal() {
+      const medId = document.getElementById('editAI_medId').value;
+      const aiText = document.getElementById('editAI_text').value.trim();
+      showModalLoader('Saving changes to Google Sheet...', 'Just a moment...');
+      google.script.run
+        .withSuccessHandler(function () {
+          closeAllModals();
+          showToast(aiText ? 'AI breakdown updated permanently.' : 'AI breakdown removed.');
+          reloadAppDataAndRender();
+        })
+        .withFailureHandler(handleError)
+        .saveAIBreakdown(medId, appData.familyToken, aiText, appData.email);
+    }
+
+    function clearAIBreakdownFromModal() {
+      if (!confirm('Remove the saved AI breakdown from this medicine?')) return;
+      document.getElementById('editAI_text').value = '';
+      saveAIBreakdownFromModal();
+    }
+
+    function clearAIBreakdownById(medId) {
+      if (!confirm('Delete the saved AI breakdown for this medicine?')) return;
+      google.script.run
+        .withSuccessHandler(function () {
+          showToast('AI breakdown deleted.');
+          reloadAppDataAndRender();
+        })
+        .withFailureHandler(handleError)
+        .saveAIBreakdown(medId, appData.familyToken, '', appData.email);
+    }
+
+    function analyzeSingleMedById(medId) {
+      const med = findMedById(medId);
+      if (!med) return;
+      openModal('aiReportModal');
+      document.getElementById('aiReportTitle').innerText = '✨ Analyzing ' + med.MedicineName;
+      document.getElementById('aiReportContent').innerHTML = '';
+      showModalLoader(
+        'Analyzing ' + med.MedicineName + ' and saving permanently...',
+        'This will take approximately a minute, so please hang in there.'
+      );
+
+      google.script.run
+        .withSuccessHandler(function () {
+          closeAllModals();
+          showToast('AI breakdown saved permanently for ' + med.MedicineName + '!');
+          reloadAppDataAndRender();
+        })
+        .withFailureHandler(handleError)
+        .aiAnalyzeSingleMedicineAndSave(medId, appData.familyToken, appData.email);
+    }
+
+    // --- Patient Profile ---
+    function checkAndOpenProfile() {
+      const currentPatient = document.getElementById('patientFilter').value;
+      if (currentPatient === 'All Patients') {
+        showToast('Please select a specific patient from the top dropdown first.', 'info');
+        return;
+      }
+      openProfileModal(currentPatient);
+    }
+
+    function openProfileModal(patientName) {
+      document.getElementById('profileForm').reset();
+      document.getElementById('p_targetName').innerText = patientName;
+      document.getElementById('p_name').value = patientName;
+
+      if (appData.profiles[patientName]) {
+        const p = appData.profiles[patientName];
+        document.getElementById('p_age').value = p.Age || '';
+        document.getElementById('p_sex').value = p.Sex || '';
+        document.getElementById('p_weight').value = p.Weight || '';
+        document.getElementById('p_cond').value = p.Conditions || '';
+        document.getElementById('p_subs').value = p.SubstanceUse || '';
+        document.getElementById('p_preg').value = p.PregnancyStatus || 'N/A';
+      }
+      openModal('profileModal');
+    }
+
+    function saveProfile(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveProfile');
+      btn.disabled = true;
+      btn.innerText = 'Saving...';
+
+      const pData = {
+        PatientName: document.getElementById('p_name').value,
+        Age: document.getElementById('p_age').value,
+        Sex: document.getElementById('p_sex').value,
+        Weight: document.getElementById('p_weight').value,
+        Conditions: document.getElementById('p_cond').value.trim(),
+        SubstanceUse: document.getElementById('p_subs').value.trim(),
+        PregnancyStatus: document.getElementById('p_preg').value
+      };
+
+      google.script.run
+        .withSuccessHandler(function () {
+          appData.profiles[pData.PatientName] = pData;
+          closeAllModals();
+          btn.disabled = false;
+          btn.innerText = 'Save Profile';
+          showToast('Medical profile saved.');
+        })
+        .withFailureHandler(function (err) {
+          btn.disabled = false;
+          btn.innerText = 'Save Profile';
+          handleError(err);
+        })
+        .savePatientProfile(pData, appData.familyToken);
+    }
+
+    // --- AI Dropdown Workflows ---
+    function triggerPolypharmacy() {
+      closeAIDropdown();
+      const currentPatient = document.getElementById('patientFilter').value;
+      if (currentPatient === 'All Patients') {
+        showToast('Please select a specific patient from the dropdown to run Polypharmacy Analysis.', 'info');
+        return;
+      }
+      if (!appData.profiles[currentPatient] || !appData.profiles[currentPatient].Age) {
+        alert('Medical profile missing for ' + currentPatient + '. Please fill out their profile first for accurate AI analysis.');
+        openProfileModal(currentPatient);
+        return;
+      }
+
+      openModal('aiReportModal');
+      document.getElementById('aiReportTitle').innerText = '🧬 Polypharmacy Analysis: ' + currentPatient;
+      document.getElementById('aiReportContent').innerHTML = '';
+      showModalLoader(
+        'AI is analyzing ' + currentPatient + "'s profile and medications...",
+        'This will take approximately a minute, so please hang in there.'
+      );
+
+      google.script.run
+        .withSuccessHandler(function (markdownText) {
+          hideModalLoader();
+          document.getElementById('aiReportContent').innerHTML = marked.parse(markdownText);
+        })
+        .withFailureHandler(function (err) {
+          if (err && err.message && err.message.includes('NO_PROFILE')) {
+            closeAllModals();
+            openProfileModal(currentPatient);
+          } else {
+            handleError(err);
+          }
+        })
+        .aiAnalyzePolypharmacy(currentPatient, appData.familyToken);
+    }
+
+    function triggerMedBreakdown() {
+      closeAIDropdown();
+      const currentPatient = document.getElementById('patientFilter').value;
+      const scopeLabel = currentPatient === 'All Patients' ? 'all patients' : currentPatient;
+
+      openModal('aiReportModal');
+      document.getElementById('aiReportTitle').innerText = '💡 Analyzing All Medicines';
+      document.getElementById('aiReportContent').innerHTML = '';
+      showModalLoader(
+        'AI is analyzing all medicines for ' + scopeLabel + ' and saving permanently...',
+        'This will take approximately a minute, so please hang in there.'
+      );
+
+      google.script.run
+        .withSuccessHandler(function (res) {
+          closeAllModals();
+          showToast('Saved permanent AI breakdowns for ' + (res.updatedCount || 0) + ' medicine(s)!');
+          reloadAppDataAndRender();
+        })
+        .withFailureHandler(handleError)
+        .aiMedBreakdown(appData.familyToken, currentPatient === 'All Patients' ? null : currentPatient, appData.email);
+    }
+
+    function openExtractModal() {
+      closeAIDropdown();
+      resetPrescriptionModal();
+      const currentPatient = document.getElementById('patientFilter').value;
+      document.getElementById('rxPatientName').value = currentPatient !== 'All Patients' ? currentPatient : '';
+      openModal('aiPrescriptionModal');
+    }
+
+    function resetPrescriptionModal() {
+      document.getElementById('prescriptionImage').value = '';
+      document.getElementById('prescriptionUploadStep').classList.remove('hidden');
+      document.getElementById('prescriptionReviewStep').classList.add('hidden');
+      document.getElementById('extractedListContainer').innerHTML = '';
+      extractedMedsBuffer = [];
+    }
+
+    function extractPrescription() {
+      const patientName = document.getElementById('rxPatientName').value.trim();
+      const fileInput = document.getElementById('prescriptionImage');
+      if (!patientName) { alert('Please enter the Patient Name first.'); return; }
+      if (!fileInput.files.length) { alert('Please select a prescription image first.'); return; }
+
+      const file = fileInput.files[0];
+      const reader = new FileReader();
+
+      showModalLoader(
+        'AI is reading the prescription image...',
+        'This will take approximately a minute, so please hang in there.'
+      );
+
+      reader.onload = function (e) {
+        const base64 = e.target.result;
+        google.script.run
+          .withSuccessHandler(function (dataArray) {
+            hideModalLoader();
+            if (!dataArray || dataArray.length === 0) {
+              alert('Could not detect any medicines in that image. Please try a clearer photo.');
+              return;
+            }
+            extractedMedsBuffer = dataArray.map(item => ({
+              PatientName: patientName,
+              MedicineName: item.MedicineName || '',
+              Dosage: item.Dosage || '',
+              Timing: item.Timing || '',
+              Purpose: item.Purpose || '',
+              Doctor: item.Doctor || ''
+            }));
+            renderExtractedReviewList();
+            document.getElementById('prescriptionUploadStep').classList.add('hidden');
+            document.getElementById('prescriptionReviewStep').classList.remove('hidden');
+          })
+          .withFailureHandler(handleError)
+          .aiExtractPrescription(base64, file.type);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderExtractedReviewList() {
+      const container = document.getElementById('extractedListContainer');
+      container.innerHTML = '';
+      extractedMedsBuffer.forEach((med, idx) => {
+        const div = document.createElement('div');
+        div.className = 'p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2';
+        div.innerHTML = `
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-indigo-700 uppercase">Medicine #${idx + 1}</span>
+            <button type="button" onclick="removeExtractedItem(${idx})" class="text-xs text-rose-600 hover:text-rose-800 font-semibold">Remove</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" value="${escapeHtml(med.MedicineName)}" onchange="extractedMedsBuffer[${idx}].MedicineName=this.value" placeholder="Medicine Name" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-sm">
+            <input type="text" value="${escapeHtml(med.Dosage)}" onchange="extractedMedsBuffer[${idx}].Dosage=this.value" placeholder="Dosage" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-sm">
+            <input type="text" value="${escapeHtml(med.Timing)}" onchange="extractedMedsBuffer[${idx}].Timing=this.value" placeholder="Timing" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-sm">
+            <input type="text" value="${escapeHtml(med.Purpose)}" onchange="extractedMedsBuffer[${idx}].Purpose=this.value" placeholder="Purpose (Optional)" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-sm">
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function removeExtractedItem(idx) {
+      extractedMedsBuffer.splice(idx, 1);
+      if (extractedMedsBuffer.length === 0) resetPrescriptionModal();
+      else renderExtractedReviewList();
+    }
+
+    function saveExtractedMedicines() {
+      const validMeds = extractedMedsBuffer.filter(m => m.MedicineName.trim() !== '');
+      if (validMeds.length === 0) { alert('No valid medicines to save.'); return; }
+      showModalLoader('Saving ' + validMeds.length + ' medicine(s) to your tracker...', 'Just a moment...');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          closeAllModals();
+          showToast('Added ' + res.count + ' medicine(s) from prescription!');
+          reloadAppDataAndRender();
+        })
+        .withFailureHandler(handleError)
+        .saveMultipleMedicines(validMeds, appData.familyToken, appData.email);
+    }
+
+    // --- Audit History Viewers ---
+    function getActionBadge(action) {
+      const a = (action || '').toLowerCase();
+      if (a.includes('delete') || a.includes('clear')) {
+        return `<span class="bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase">${escapeHtml(action)}</span>`;
+      }
+      if (a.includes('create') || a.includes('add')) {
+        return `<span class="bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase">${escapeHtml(action)}</span>`;
+      }
+      if (a.includes('ai')) {
+        return `<span class="bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase">${escapeHtml(action)}</span>`;
+      }
+      return `<span class="bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase">${escapeHtml(action)}</span>`;
+    }
+
+    function openGlobalHistory() {
+      const filter = document.getElementById('patientFilter').value;
+      document.getElementById('historyModalTitle').innerText =
+        filter === 'All Patients' ? '🕒 Full Change History (All Patients)' : '🕒 Change History: ' + filter;
+      document.getElementById('historyModalSub').innerText =
+        'Includes all additions, dosage/timing edits, AI updates, and deleted medicines.';
+
+      const logs = (appData.history || []).filter(log => filter === 'All Patients' || log.patientName === filter);
+      renderHistoryList(logs);
+      openModal('historyModal');
+    }
+
+    function viewHistoryById(medId) {
+      const med = findMedById(medId);
+      if (!med) return;
+      document.getElementById('historyModalTitle').innerText = '🕒 History: ' + med.MedicineName;
+      document.getElementById('historyModalSub').innerText = 'Patient: ' + med.PatientName;
+
+      // Prefer entries from the dedicated History sheet, falling back to inline HistoryLog for older records
+      let logs = (appData.history || []).filter(l => l.patientName === med.PatientName && l.medicineName === med.MedicineName);
+      if (logs.length === 0 && med.HistoryLog) {
+        try {
+          const legacy = JSON.parse(med.HistoryLog);
+          if (Array.isArray(legacy)) {
+            logs = legacy.slice().reverse().map(item => ({
+              timestamp: item.date,
+              patientName: med.PatientName,
+              medicineName: med.MedicineName,
+              action: item.action,
+              changedBy: item.user,
+              details: item.changes
+            }));
+          }
+        } catch (e) {}
+      }
+
+      renderHistoryList(logs);
+      openModal('historyModal');
+    }
+
+    function renderHistoryList(logs) {
+      const container = document.getElementById('historyContent');
+      container.innerHTML = '';
+
+      if (!logs || logs.length === 0) {
+        container.innerHTML = '<p class="text-slate-500 italic text-sm py-8 text-center">No history recorded yet. Any future additions, edits, or deletions will appear here.</p>';
+        return;
+      }
+
+      logs.forEach(log => {
+        const dateStr = log.timestamp ? new Date(log.timestamp).toLocaleString() : 'Unknown date';
+        const div = document.createElement('div');
+        div.className = 'border border-slate-200 border-l-4 border-l-teal-600 p-3.5 bg-slate-50 rounded-xl space-y-1';
+        div.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              ${getActionBadge(log.action)}
+              <span class="font-extrabold text-slate-900 text-sm">${escapeHtml(log.medicineName)}</span>
+              ${log.patientName ? `<span class="text-xs font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-100">${escapeHtml(log.patientName)}</span>` : ''}
+            </div>
+            <span class="text-[11px] text-slate-500 font-medium">${escapeHtml(dateStr)}</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">${escapeHtml(log.details)}</p>
+          <p class="text-[11px] text-slate-400">Modified by: <span class="font-semibold text-slate-600">${escapeHtml(log.changedBy)}</span></p>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    // --- Copy to WhatsApp (Clean Schedule Format) ---
+    function copyToWhatsApp() {
+      const currentPatient = document.getElementById('patientFilter').value;
+      const medsToCopy = currentPatient !== 'All Patients'
+        ? appData.medicines.filter(m => m.data.PatientName === currentPatient)
+        : appData.medicines;
+
+      if (medsToCopy.length === 0) { showToast('No medicines to copy.', 'info'); return; }
+
+      let text = `💊 *Medicine Schedule* (${currentPatient})\n\n`;
+      medsToCopy.forEach(m => {
+        const d = m.data;
+        const dosagePart = d.Dosage ? ` (${d.Dosage})` : '';
+        text += `• *${d.MedicineName}*${dosagePart}\n`;
+        if (d.Timing) text += `  When: ${d.Timing}\n`;
+        if (d.EndDate) text += `  Until: ${d.EndDate}\n`;
+        text += `\n`;
+      });
+
+      navigator.clipboard.writeText(text.trim())
+        .then(() => showToast('Copied! Ready to paste in WhatsApp.'))
+        .catch(() => alert('Copy failed. Please allow clipboard access.'));
+    }
+
+    function shareFamilyLink() {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(appData.familyToken).catch(() => {});
+      }
+      alert(`Your Family Code is: ${appData.familyToken}\n(Copied to clipboard)\n\nShare this code with family members so they can enter it at login to view and manage the same board.`);
+    }
+
+    function escapeHtml(unsafe) {
+      if (unsafe === null || unsafe === undefined) return '';
+      return unsafe.toString()
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
