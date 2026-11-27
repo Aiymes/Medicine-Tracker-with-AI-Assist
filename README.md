@@ -4,8 +4,9 @@ A simple, 100% free web app for anyone to use. It helps Elders or anyone easily 
 
 A zero-cost, browser-based web application for tracking family medications, dosages, and schedules—powered by **Google Sheets**, **Google Apps Script**, and the **Google Gemini API**.
 
-🔗 **Live Web App:** [Open Family Medicine Manager](https://script.google.com/macros/s/AKfycbxY6G9ipvdSomzOvExKKxByw63nmXwFWVtxu57_QU1VTSayNBP0a4H869uOPB8-7KD04A/exec)
-
+ https://tinyurl.com/TaareMed-AI[Open Family Medicine Manager](https://script.google.com/macros/s/AKfycbxY6G9ipvdSomzOvExKKxByw63nmXwFWVtxu57_QU1VTSayNBP0a4H869uOPB8-7KD04A/exec)
+ Public App: (https://tinyurl.com/TaareMed-AI)
+ 
 ---
 
 ## ✨ Key Features
